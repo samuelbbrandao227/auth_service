@@ -7,28 +7,28 @@ Serviço de autenticação **reutilizável** e **stateless**, projetado para ser
 ## 1. Visão geral da arquitetura
 
 ```
-                         ┌──────────────────────────────┐
-                         │        API Gateway /          │
-                         │     Reverse Proxy (Nginx/      │
-                         │        Traefik / Kong)         │
-                         └───────────────┬────────────────┘
-                                         │
-              ┌──────────────────────────┼──────────────────────────┐
-              │                          │                          │
-     ┌────────▼────────┐       ┌─────────▼─────────┐      ┌─────────▼─────────┐
-     │  Serviço A       │       │   AUTH SERVICE     │      │  Serviço B         │
-     │ (ex: Orders)     │◄─────►│  (OAuth2 + JWT)     │◄────►│ (ex: Billing)      │
-     │ valida JWT (JWKS)│       │                     │      │ valida JWT (JWKS)  │
-     └──────────────────┘       └─────────┬───────────┘      └────────────────────┘
-                                           │
-                    ┌──────────────────────┼───────────────────────┐
-                    │                      │                       │
-             ┌──────▼──────┐       ┌───────▼───────┐       ┌───────▼───────┐
-             │ PostgreSQL   │       │     Redis      │       │  Secrets/KMS   │
-             │ (users,      │       │ (refresh token │       │ (chaves RSA,   │
-             │  clients,    │       │  blacklist,     │       │  rotação de    │
-             │  scopes)     │       │  rate limit)    │       │  chaves)       │
-             └──────────────┘       └────────────────┘       └───────────────┘
+                          ┌──────────────────────────────┐
+                          │        API Gateway /         │
+                          │     Reverse Proxy (Nginx/    │
+                          │        Traefik / Kong)       │
+                          └───────────────┬──────────────┘
+                                          │
+              ┌───────────────────────────┼──────────────────────────┐
+              │                           │                          │
+     ┌────────▼─────────┐       ┌─────────▼─────────┐      ┌─────────▼─────────┐
+     │  Serviço A       │       │   AUTH SERVICE    │      │  Serviço B        │
+     │ (ex: Orders)     │◄─────►│  (OAuth2 + JWT)   │◄────►│ (ex: Billing)     │
+     │ valida JWT (JWKS)│       │                   │      │ valida JWT (JWKS) │
+     └──────────────────┘       └─────────┬─────────┘      └───────────────────┘
+                                          │
+                    ┌─────────────────────┼───────────────────────┐
+                    │                     │                       │
+             ┌──────▼──────┐      ┌───────▼───────┐       ┌───────▼───────┐
+             │ PostgreSQL  │      │     Redis     │       │  Secrets/KMS  │
+             │ (users,     │      │ (refresh token│       │ (chaves RSA,  │
+             │  clients,   │      │  blacklist,   │       │  rotação de   │
+             │  scopes)    │      │  rate limit)  │       │  chaves)      │
+             └─────────────┘      └───────────────┘       └───────────────┘
 ```
 
 **Princípio central:** o Auth Service é o único responsável por emitir e revogar tokens. Os demais serviços **nunca** consultam o banco de usuários — eles apenas validam o JWT localmente usando a chave pública exposta no endpoint JWKS (`/.well-known/jwks.json`). Isso elimina acoplamento e permite escalar os serviços de negócio independentemente.
